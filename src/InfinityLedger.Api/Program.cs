@@ -3,6 +3,7 @@ using System.Threading.RateLimiting;
 using InfinityLedger.Api.Asientos;
 using InfinityLedger.Api.Auth;
 using InfinityLedger.Api.Data;
+using InfinityLedger.Api.Facturas;
 using InfinityLedger.Api.CentrosCosto;
 using InfinityLedger.Api.Comprobantes;
 using InfinityLedger.Api.Periodos;
@@ -51,6 +52,8 @@ builder.Services.AddScoped<IServicioPeriodos, ServicioPeriodos>();
 builder.Services.AddScoped<IServicioTiposComprobante, ServicioTiposComprobante>();
 builder.Services.AddScoped<IServicioAsientos, ServicioAsientos>();
 builder.Services.AddScoped<IServicioReportes, ServicioReportes>();
+builder.Services.Configure<FacturacionOpciones>(builder.Configuration.GetSection(FacturacionOpciones.Seccion));
+builder.Services.AddScoped<IServicioFacturas, ServicioFacturas>();
 
 builder.Services
     .AddAuthentication(JwtBearerDefaults.AuthenticationScheme)

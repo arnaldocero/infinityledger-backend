@@ -4,6 +4,7 @@ using InfinityLedger.Api.Data;
 using InfinityLedger.Api.Data.Entities;
 using InfinityLedger.Api.Periodos;
 using Microsoft.EntityFrameworkCore;
+using MySqlConnector;
 
 namespace InfinityLedger.Api.Asientos;
 
@@ -20,6 +21,18 @@ public interface IServicioAsientos
     Task<Resultado<AsientoDto>> PublicarAsync(UsuarioActual usuario, int idAsiento, CancellationToken cancellationToken);
 
     Task<Resultado<AsientoDto>> AnularAsync(UsuarioActual usuario, int idAsiento, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Crea el asiento de un documento (factura o pago) y guarda ambos en la misma transacción.
+    /// <paramref name="vincular"/> agrega o actualiza el documento en el contexto; devuelve un mensaje para cancelar.
+    /// Se vuelve a llamar si hay que renumerar, así que debe leer sus datos cada vez.
+    /// </summary>
+    Task<Resultado<AsientoDto>> CrearParaDocumentoAsync(UsuarioActual usuario, GuardarAsientoRequest request,
+        Func<AsientoEncabezado, CancellationToken, Task<string?>> vincular, CancellationToken cancellationToken);
+
+    /// <summary>Anula el asiento de un documento junto con el documento, en la misma transacción.</summary>
+    Task<Resultado<AsientoDto>> AnularDeDocumentoAsync(UsuarioActual usuario, int idAsiento,
+        Func<CancellationToken, Task<string?>> actualizar, CancellationToken cancellationToken);
 }
 
 /// <summary>
@@ -101,7 +114,23 @@ public class ServicioAsientos : IServicioAsientos
         return asiento is null ? null : ADto(asiento);
     }
 
-    public async Task<Resultado<AsientoDto>> CrearAsync(UsuarioActual usuario, GuardarAsientoRequest request, CancellationToken cancellationToken)
+    public Task<Resultado<AsientoDto>> CrearAsync(UsuarioActual usuario, GuardarAsientoRequest request, CancellationToken cancellationToken) =>
+        CrearInternoAsync(usuario, request, null, cancellationToken);
+
+    public Task<Resultado<AsientoDto>> CrearParaDocumentoAsync(UsuarioActual usuario, GuardarAsientoRequest request,
+        Func<AsientoEncabezado, CancellationToken, Task<string?>> vincular, CancellationToken cancellationToken) =>
+        CrearInternoAsync(usuario, request, vincular, cancellationToken);
+
+    /// <summary>
+    /// Otro usuario guardó al mismo tiempo. Según el orden en que MariaDB reciba las sentencias, se nota porque
+    /// cambió el consecutivo o el saldo, porque el número ya existe (índice único) o porque hubo un interbloqueo.
+    /// </summary>
+    private static bool EsChoqueSimultaneo(DbUpdateException ex) =>
+        ex is DbUpdateConcurrencyException
+        || ex.InnerException is MySqlException { ErrorCode: MySqlErrorCode.DuplicateKeyEntry or MySqlErrorCode.LockDeadlock };
+
+    private async Task<Resultado<AsientoDto>> CrearInternoAsync(UsuarioActual usuario, GuardarAsientoRequest request,
+        Func<AsientoEncabezado, CancellationToken, Task<string?>>? vincular, CancellationToken cancellationToken)
     {
         for (var intento = 1; ; intento++)
         {
@@ -136,6 +165,14 @@ public class ServicioAsientos : IServicioAsientos
             };
 
             _db.AsientosEncabezados.Add(asiento);
+
+            var errorDocumento = vincular is null ? null : await vincular(asiento, cancellationToken);
+            if (errorDocumento is not null)
+            {
+                _db.ChangeTracker.Clear();
+                return Invalido(errorDocumento);
+            }
+
             Auditar(usuario, request.Publicar ? "CREAR_PUBLICADO" : "CREAR_BORRADOR", Comprobante(tipo.Codigo, numero));
 
             try
@@ -143,12 +180,12 @@ public class ServicioAsientos : IServicioAsientos
                 await _db.SaveChangesAsync(cancellationToken);
                 return Resultado<AsientoDto>.Ok((await ObtenerAsync(usuario.IdEmpresa, asiento.IdAsiento, cancellationToken))!);
             }
-            catch (DbUpdateConcurrencyException) when (intento < IntentosNumeracion)
+            catch (DbUpdateException ex) when (EsChoqueSimultaneo(ex) && intento < IntentosNumeracion)
             {
                 // Otro usuario tomó el mismo consecutivo: se descarta lo pendiente y se vuelve a numerar.
                 _db.ChangeTracker.Clear();
             }
-            catch (DbUpdateConcurrencyException)
+            catch (DbUpdateException ex) when (EsChoqueSimultaneo(ex))
             {
                 _db.ChangeTracker.Clear();
                 return Resultado<AsientoDto>.Fallo(TipoError.Conflicto,
@@ -233,6 +270,27 @@ public class ServicioAsientos : IServicioAsientos
 
     public async Task<Resultado<AsientoDto>> AnularAsync(UsuarioActual usuario, int idAsiento, CancellationToken cancellationToken)
     {
+        // Anular solo el asiento dejaría la cartera distinta de la contabilidad.
+        if (await _db.Facturas.AnyAsync(f => f.IdEmpresa == usuario.IdEmpresa && f.IdAsiento == idAsiento, cancellationToken))
+        {
+            return Invalido("Este asiento viene de una factura: anule la factura y el asiento se anulará con ella.");
+        }
+
+        if (await _db.CarteraMovimientos.AnyAsync(m => m.IdFacturaNavigation.IdEmpresa == usuario.IdEmpresa && m.IdAsiento == idAsiento, cancellationToken))
+        {
+            return Invalido("Este asiento viene del pago de una factura: anule el pago desde la factura.");
+        }
+
+        return await AnularInternoAsync(usuario, idAsiento, null, cancellationToken);
+    }
+
+    public Task<Resultado<AsientoDto>> AnularDeDocumentoAsync(UsuarioActual usuario, int idAsiento,
+        Func<CancellationToken, Task<string?>> actualizar, CancellationToken cancellationToken) =>
+        AnularInternoAsync(usuario, idAsiento, actualizar, cancellationToken);
+
+    private async Task<Resultado<AsientoDto>> AnularInternoAsync(UsuarioActual usuario, int idAsiento,
+        Func<CancellationToken, Task<string?>>? actualizar, CancellationToken cancellationToken)
+    {
         var asiento = await BuscarAsync(usuario.IdEmpresa, idAsiento, cancellationToken);
         if (asiento is null)
         {
@@ -250,9 +308,25 @@ public class ServicioAsientos : IServicioAsientos
             return Invalido($"El período {ServicioPeriodos.Nombre(periodo.Anio, periodo.Mes)} está cerrado; un administrador debe reabrirlo para anular.");
         }
 
+        var errorDocumento = actualizar is null ? null : await actualizar(cancellationToken);
+        if (errorDocumento is not null)
+        {
+            _db.ChangeTracker.Clear();
+            return Invalido(errorDocumento);
+        }
+
         asiento.Estado = Anulado;
         Auditar(usuario, "ANULAR", NombreComprobante(asiento));
-        await _db.SaveChangesAsync(cancellationToken);
+
+        try
+        {
+            await _db.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            _db.ChangeTracker.Clear();
+            return Resultado<AsientoDto>.Fallo(TipoError.Conflicto, "Otro usuario modificó el documento al mismo tiempo. Actualice e intente de nuevo.");
+        }
 
         return Resultado<AsientoDto>.Ok((await ObtenerAsync(usuario.IdEmpresa, idAsiento, cancellationToken))!);
     }

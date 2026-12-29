@@ -24,5 +24,11 @@ public partial class CodeLedgerContext
         {
             entity.Property(e => e.ConsecutivoActual).IsConcurrencyToken();
         });
+
+        // Dos abonos simultáneos a la misma factura no pueden partir del mismo saldo.
+        modelBuilder.Entity<Factura>(entity =>
+        {
+            entity.Property(e => e.SaldoPendiente).IsConcurrencyToken();
+        });
     }
 }

@@ -54,6 +54,25 @@ certificado de desarrollo (`dotnet dev-certs https --trust`). Fuera de desarroll
 - `Cors:Origenes`: orígenes permitidos; por defecto el frontend Angular en http://localhost:4200.
 - `Jwt`: emisor, audiencia y duración del token. La clave va en user-secrets (ver arriba).
 
+## Facturas y cartera
+
+| Endpoint | Descripción |
+|---|---|
+| `GET /api/facturas?tipo&estado&buscar` | Facturas de `VENTA` o `COMPRA`. |
+| `GET /api/facturas/{id}` | Factura con su asiento y sus pagos. |
+| `POST /api/facturas` | Registra la factura y publica su asiento. |
+| `POST /api/facturas/{id}/anular` | Anula la factura y su asiento. No se permite si tiene pagos vigentes. |
+| `POST /api/facturas/{id}/pagos` | Registra un pago o abono y publica su asiento. No puede superar el saldo. |
+| `POST /api/facturas/{id}/pagos/{idMovimiento}/anular` | Anula el pago y devuelve su valor al saldo. |
+| `GET /api/facturas/cartera?tipo&fechaCorte` | Saldos por tercero y por edades, comparados con la contabilidad. |
+
+- Consultan todos los roles; registran ADMIN, CONTADOR y AUXILIAR; anulan ADMIN y CONTADOR.
+- La fecha de la factura o del pago debe caer en un período fiscal abierto.
+- Los asientos de facturas y pagos solo se anulan desde la factura.
+- Cuentas y comprobantes por defecto (130505, 220505, 240805, 240810, grupo 11; FACT, COMP, ING, EGR):
+  `Facturas/FacturacionOpciones.cs`. Se pueden cambiar en la sección `Facturacion` de `appsettings.json`.
+- No se manejan retenciones.
+
 ## Pruebas
 
 ```bash

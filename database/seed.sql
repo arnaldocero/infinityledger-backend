@@ -52,6 +52,10 @@ INSERT INTO `plan_cuentas` (`id_cuenta`, `id_empresa`, `codigo`, `nombre_cuenta`
 INSERT INTO `plan_cuentas` (`id_cuenta`, `id_empresa`, `codigo`, `nombre_cuenta`, `id_cuenta_padre`, `nivel`, `tipo_cuenta`, `naturaleza`, `es_movimiento`, `pide_tercero`, `pide_centro_costo`, `activo`) VALUES (23,1,'3105','CAPITAL SUSCRITO Y PAGADO',13,3,'PATRIMONIO','CREDITO',0,0,0,1);
 INSERT INTO `plan_cuentas` (`id_cuenta`, `id_empresa`, `codigo`, `nombre_cuenta`, `id_cuenta_padre`, `nivel`, `tipo_cuenta`, `naturaleza`, `es_movimiento`, `pide_tercero`, `pide_centro_costo`, `activo`) VALUES (24,1,'4135','COMERCIO AL POR MAYOR Y AL POR MENOR',16,3,'INGRESO','CREDITO',0,0,0,1);
 INSERT INTO `plan_cuentas` (`id_cuenta`, `id_empresa`, `codigo`, `nombre_cuenta`, `id_cuenta_padre`, `nivel`, `tipo_cuenta`, `naturaleza`, `es_movimiento`, `pide_tercero`, `pide_centro_costo`, `activo`) VALUES (25,1,'5135','SERVICIOS',19,3,'GASTO','DEBITO',0,0,0,1);
+INSERT INTO `plan_cuentas` (`id_cuenta`, `id_empresa`, `codigo`, `nombre_cuenta`, `id_cuenta_padre`, `nivel`, `tipo_cuenta`, `naturaleza`, `es_movimiento`, `pide_tercero`, `pide_centro_costo`, `activo`) VALUES (27,1,'24','IMPUESTOS, GRAVÁMENES Y TASAS',9,2,'PASIVO','CREDITO',0,0,0,1);
+INSERT INTO `plan_cuentas` (`id_cuenta`, `id_empresa`, `codigo`, `nombre_cuenta`, `id_cuenta_padre`, `nivel`, `tipo_cuenta`, `naturaleza`, `es_movimiento`, `pide_tercero`, `pide_centro_costo`, `activo`) VALUES (28,1,'2408','IMPUESTO SOBRE LAS VENTAS POR PAGAR',27,3,'PASIVO','CREDITO',0,0,0,1);
+INSERT INTO `plan_cuentas` (`id_cuenta`, `id_empresa`, `codigo`, `nombre_cuenta`, `id_cuenta_padre`, `nivel`, `tipo_cuenta`, `naturaleza`, `es_movimiento`, `pide_tercero`, `pide_centro_costo`, `activo`) VALUES (29,1,'240805','IVA Generado',28,4,'PASIVO','CREDITO',1,1,0,1);
+INSERT INTO `plan_cuentas` (`id_cuenta`, `id_empresa`, `codigo`, `nombre_cuenta`, `id_cuenta_padre`, `nivel`, `tipo_cuenta`, `naturaleza`, `es_movimiento`, `pide_tercero`, `pide_centro_costo`, `activo`) VALUES (30,1,'240810','IVA Descontable',28,4,'PASIVO','DEBITO',1,1,0,1);
 /*!40000 ALTER TABLE `plan_cuentas` ENABLE KEYS */;
 UNLOCK TABLES;
 

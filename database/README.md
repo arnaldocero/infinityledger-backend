@@ -7,7 +7,7 @@ MariaDB 10.4 (XAMPP), base `codeledger`, juego de caracteres `utf8mb4`.
 | Archivo | Contenido |
 |---|---|
 | `schema.sql` | Estructura de las 13 tablas. No borra nada: usa `CREATE TABLE IF NOT EXISTS`. |
-| `seed.sql` | Datos iniciales: empresa demo, usuario admin, PUC base (25 cuentas), centros de costo, tipos de comprobante, períodos ago–oct 2026 y un tercero demo. |
+| `seed.sql` | Datos iniciales: empresa demo, usuario admin, PUC base (29 cuentas), centros de costo, tipos de comprobante, períodos ago–oct 2026 y un tercero demo. |
 | `scripts/` | Cambios aplicados sobre la base existente, numerados en orden. Ya están incluidos en `schema.sql` y `seed.sql`. |
 
 ## Crear la base desde cero
